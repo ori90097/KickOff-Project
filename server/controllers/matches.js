@@ -1,41 +1,56 @@
-const matches = [
-  {
-    id: 1,
-    title: 'משחק 5 על 5 - ספורטק דרום',
-    date: '12/11/2026',
-    time: '20:00',
-    location: 'ספורטק דרום, תל אביב',
-    missingPlayers: 1,
-    level: 'חובבנים'
-  },
-  {
-    id: 2,
-    title: 'קטרגל חמישי ערב',
-    date: '12/11/2026',
-    time: '21:30',
-    location: 'מגרש נחלת יהודה, ראשון לציון',
-    missingPlayers: 2,
-    level: 'בינוני'
+const Match = require('../models/matches');
+
+exports.getAllMatches = async (req, res) => {
+  try {
+    const matches = await Match.getAll();
+    res.status(200).json(matches);
+  } catch (error) {
+    console.error('Database error:', error);
+    res.status(500).json({ message: 'Database error' });
   }
-];
-exports.getAllMatches = (req, res) => {
-  res.json(matches);
 };
-exports.getMatchById = (req, res) => {
-  const matchId = parseInt(req.params.id);
-  const match = matches.find(m => m.id === matchId);
-  if (!match) {
-    return res.status(404).json({ message: 'משחק לא נמצא' });
+
+exports.getMatchById = async (req, res) => {
+  try {
+    const match = await Match.getById(req.params.id);
+    if (!match) {
+      return res.status(404).json({ message: 'משחק לא נמצא' });
+    }
+    res.status(200).json(match);
+  } catch (error) {
+    console.error('Database error:', error);
+    res.status(500).json({ message: 'Database error' });
   }
-  res.json(match);
 };
-exports.createMatch = (req, res) => {
-    res.status(201).json({ message: 'משחק נוצר בהצלחה (דמי)' });
+
+exports.createMatch = async (req, res) => {
+  const { title, match_date, match_time, pitch_id, missing_players, level } = req.body || {};
+
+  if (!title || !match_date || !match_time || !pitch_id) {
+    return res.status(400).json({ message: 'חסרים שדות חובה' });
+  }
+
+  try {
+    const match = new Match(title, match_date, match_time, pitch_id, missing_players ?? 0, level ?? null);
+    const insertedId = await match.save();
+    res.status(201).json({ message: 'משחק נשמר בהצלחה', insertedId });
+  } catch (error) {
+    if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({ message: 'המגרש שנבחר לא קיים' });
+    }
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'המגרש כבר תפוס בתאריך ובשעה האלה' });
+    }
+    console.error('Database error:', error);
+    res.status(500).json({ message: 'Database error' });
+  }
 };
+
 exports.updateMatch = (req, res) => {
   const matchId = parseInt(req.params.id);
   res.json({ message: `משחק מספר ${matchId} עודכן בהצלחה (דמי)` });
 };
+
 exports.deleteMatch = (req, res) => {
   const matchId = parseInt(req.params.id);
   res.json({ message: `משחק מספר ${matchId} נמחק בהצלחה (דמי)` });
